@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<title>Inscrição no Transporte Universitário · Jandaia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Inscrição no transporte universitário da Secretaria Municipal de Educação de Jandaia.">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --asfalto: #1E2A32;
+    --asfalto-2: #2B3A44;
+    --ambar: #F4A900;
+    --verde: #1F6B4A;
+    --verde-escuro: #164F37;
+    --ceu: #EAF0F2;
+    --papel: #FFFFFF;
+    --linha: #C5D1D7;
+    --suave: #536570;
+    --erro: #B3261E;
+    --erro-fundo: #FBEDEC;
+    --verde-fundo: #EEF7F2;
+    --raio: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--ceu); color: var(--asfalto);
+    font: 400 17px/1.5 'Overpass', system-ui, sans-serif;
+    caret-color: var(--verde); accent-color: var(--verde);
+  }
+  ::selection { background: var(--ambar); color: var(--asfalto); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--asfalto); outline-offset: 3px; }
+  .letreiro :focus-visible { outline-color: var(--ambar); }
+  .icone { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Seta do letreiro, desenhada em pontos de LED */
+  .seta-led { display: inline-block; width: .7em; height: .7em; margin-left: .35em; vertical-align: -.02em; fill: currentColor; }
+  .letreiro:not(.com-destino) .seta-led { display: none; }
+
+  /* ---------- Letreiro ---------- */
+  .letreiro {
+    background: var(--asfalto); color: var(--ambar);
+    padding: 18px 20px 20px; border-bottom: 6px solid var(--asfalto-2);
+  }
+  .letreiro-tela {
+    max-width: 560px; margin: 0 auto; min-height: 92px;
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; text-transform: uppercase;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .letreiro-origem { font-size: 19px; font-weight: 600; letter-spacing: .08em; opacity: .85; }
+  .letreiro-destino { font-size: clamp(36px, 11vw, 54px); line-height: 1; letter-spacing: .01em; }
+  .letreiro.trocou .letreiro-tela { animation: piscar .6s steps(2, end) 1; }
+  @keyframes piscar { 0% { opacity: .15; } 40% { opacity: 1; } 60% { opacity: .3; } 100% { opacity: 1; } }
+
+  /* ---------- Estrutura ---------- */
+  main { max-width: 560px; margin: 0 auto; padding: 24px 20px 48px; }
+  .cabecalho-orgao { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .cabecalho-orgao.com-logo { margin-bottom: 16px; }
+  .logo { height: 58px; width: auto; max-width: 100%; object-fit: contain; }
+  .orgao { margin: 0; color: var(--suave); font-size: 15px; line-height: 1.35; }
+  .passagem-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .passagem-cab .passagem-ok { margin: 0; }
+  .passagem-cab .passagem-ok { white-space: nowrap; }
+  .passagem-logo { height: 34px; width: auto; max-width: 104px; object-fit: contain; }
+  .passagem dd.inteiro { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  h1 { margin: 2px 0 20px; font-size: 31px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+
+  .etapas { display: flex; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; counter-reset: etapa; }
+  .etapas li {
+    flex: 1; counter-increment: etapa; font-size: 14px; font-weight: 600; color: var(--suave);
+    padding-top: 10px; border-top: 4px solid var(--linha);
+  }
+  .etapas li::before { content: counter(etapa) ". "; }
+  .etapas li.atual { color: var(--asfalto); border-top-color: var(--asfalto); }
+  .etapas li.feita { color: var(--verde); border-top-color: var(--verde); }
+
+  .folha { background: var(--papel); border-radius: var(--raio); padding: 24px 20px; border: 1px solid var(--linha); }
+  .folha h2 { margin: 0 0 4px; font-size: 22px; font-weight: 800; }
+  .folha .ajuda { margin: 0 0 20px; color: var(--suave); font-size: 15px; }
+
+  /* ---------- Destinos ---------- */
+  .destinos { display: grid; gap: 12px; }
+  .destino {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px;
+    width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
+    background: var(--papel); border: 2px solid var(--linha); border-radius: var(--raio); padding: 16px 18px;
+  }
+  .destino:hover { border-color: var(--asfalto); }
+  .destino[aria-pressed="true"] { border-color: var(--verde); background: var(--verde-fundo); }
+  .destino:active { transform: translateY(1px); }
+  .destino-nome { font-size: 22px; font-weight: 800; line-height: 1.2; }
+  .destino-rota { grid-column: 1; font-size: 14px; color: var(--suave); }
+  .destino-marca { grid-row: 1 / span 2; grid-column: 2; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--linha); }
+  .destino[aria-pressed="true"] .destino-marca { border-color: var(--verde); background: var(--verde) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat; }
+
+  /* ---------- Campos ---------- */
+  .campo { margin-bottom: 18px; }
+  .campo label, .campo .rotulo { display: block; font-weight: 600; margin-bottom: 6px; }
+  .campo .dica { display: block; font-size: 14px; color: var(--suave); margin: -2px 0 6px; }
+  input[type=text], select {
+    width: 100%; font: inherit; color: inherit; background: var(--papel);
+    border: 2px solid var(--linha); border-radius: 8px; padding: 12px 14px; min-height: 50px;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--asfalto); outline: none; box-shadow: 0 0 0 3px var(--ambar); }
+  .campo.invalido input, .campo.invalido select { border-color: var(--erro); }
+  /* Busca de faculdade: lista de sugestões presa embaixo do campo */
+  .busca-fac { position: relative; }
+  .lista-fac {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5;
+    margin: 0; padding: 4px; list-style: none; background: var(--papel);
+    border: 1px solid var(--linha); border-radius: var(--raio);
+    box-shadow: 0 12px 28px rgba(30, 42, 50, .16); max-height: 296px; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .lista-fac li { padding: 10px 12px; border-radius: 6px; cursor: pointer; line-height: 1.3; }
+  .lista-fac li b { font-weight: 700; }
+  .lista-fac li small { display: block; color: var(--suave); font-size: 14px; margin-top: 2px; }
+  .lista-fac li:hover, .lista-fac li[aria-selected="true"] { background: var(--ceu); }
+  .lista-fac li[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--asfalto); }
+  .fac-livre { margin: 6px 0 0; font-size: 14px; color: var(--suave); }
+  .campo .msg { display: none; color: var(--erro); font-size: 14px; margin-top: 6px; font-weight: 600; }
+  .campo.invalido .msg { display: block; }
+
+  /* ---------- Anexos ---------- */
+  .anexo {
+    position: relative; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center;
+    border: 2px dashed var(--linha); border-radius: var(--raio); padding: 14px; margin-bottom: 12px; cursor: pointer;
+  }
+  .anexo:hover { border-color: var(--asfalto); }
+  .anexo:focus-within { outline: 3px solid var(--asfalto); outline-offset: 3px; }
+  .anexo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .anexo-icone {
+    grid-row: 1 / span 3; width: 56px; height: 56px; border-radius: 8px; background: var(--ceu);
+    display: grid; place-items: center; overflow: hidden; color: var(--suave); position: relative;
+  }
+  .anexo-icone .icone { width: 28px; height: 28px; }
+  .anexo-icone img { width: 100%; height: 100%; object-fit: cover; }
+  .anexo-icone .tipo { position: absolute; bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+  .anexo.pronto .anexo-icone { background: var(--verde-fundo); color: var(--verde); }
+  .anexo.processando .anexo-icone::after {
+    content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.7) 50%, transparent 70%) var(--ceu);
+    background-size: 250% 100%; animation: brilho 1.1s linear infinite;
+  }
+  @keyframes brilho { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  .anexo-titulo { font-weight: 800; }
+  .anexo-dica { font-size: 14px; color: var(--suave); }
+  .anexo-estado { font-size: 14px; font-weight: 600; color: var(--asfalto); }
+  .anexo.pronto { border-style: solid; border-color: var(--verde); }
+  .anexo.pronto .anexo-estado { color: var(--verde); }
+  .anexo.processando .anexo-estado { color: var(--suave); }
+  .anexo.invalido { border-color: var(--erro); }
+  .anexo.invalido .anexo-estado { color: var(--erro); }
+
+  /* ---------- Botões e avisos ---------- */
+  .acoes { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  .botao {
+    font: inherit; font-weight: 800; font-size: 17px; border-radius: 8px; padding: 14px 22px; min-height: 52px;
+    cursor: pointer; border: 2px solid var(--verde); background: var(--verde); color: #fff; flex: 1 1 auto;
+  }
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+  .botao:hover { background: var(--verde-escuro); border-color: var(--verde-escuro); }
+  .botao:active { transform: translateY(1px); }
+  .botao:disabled { cursor: progress; background: var(--verde-escuro); border-color: var(--verde-escuro); }
+  .botao[aria-busy="true"]::before {
+    content: ''; width: 18px; height: 18px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: girar .8s linear infinite;
+  }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .botao.secundario { background: transparent; color: var(--asfalto); border-color: var(--linha); flex: 0 0 auto; }
+  .botao.secundario:hover { border-color: var(--asfalto); background: transparent; }
+  .aviso {
+    display: flex; gap: 12px; align-items: flex-start; color: var(--asfalto);
+    border: 2px solid var(--erro); background: var(--erro-fundo); padding: 12px 14px; border-radius: 8px; margin-bottom: 18px;
+  }
+  .aviso .icone { color: var(--erro); margin-top: 1px; }
+  .aviso ul { margin: 6px 0 0; padding-left: 20px; }
+  .aviso p { margin: 0; font-weight: 600; }
+  .carregando { color: var(--suave); padding: 24px 0; }
+
+  /* ---------- Passagem (comprovante) ---------- */
+  .passagem { background: var(--papel); border-radius: var(--raio); border: 1px solid var(--linha); overflow: hidden; }
+  .passagem-topo { background: var(--asfalto); color: var(--ambar); padding: 16px 20px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; text-transform: uppercase; }
+  .passagem-topo small { display: block; font-size: 16px; font-weight: 600; letter-spacing: .08em; opacity: .85; }
+  .passagem-topo strong { display: block; font-size: clamp(28px, 8vw, 38px); line-height: 1.05; }
+  .passagem-corpo { padding: 20px; }
+  .passagem-ok { margin: 0 0 14px; font-weight: 800; color: var(--verde); font-size: 19px; }
+  .passagem dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+  .passagem dt { color: var(--suave); font-size: 14px; padding-top: 2px; }
+  .passagem dd { margin: 0; font-weight: 600; }
+  .picote-faixa { position: relative; height: 24px; }
+  .picote { border: 0; border-top: 2px dashed var(--linha); margin: 0 22px; position: absolute; top: 11px; left: 0; right: 0; }
+  .picote-faixa::before, .picote-faixa::after {
+    content: ''; position: absolute; top: 0; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ceu); border: 1px solid var(--linha);
+  }
+  .picote-faixa::before { left: -13px; }
+  .picote-faixa::after { right: -13px; }
+  .passagem-protocolo { padding: 8px 20px 22px; }
+  .passagem-protocolo span { display: block; color: var(--suave); font-size: 14px; }
+  .passagem-protocolo strong { font-size: 32px; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+  footer { max-width: 560px; margin: 0 auto; padding: 0 20px 40px; color: var(--suave); font-size: 14px; }
+  footer a { color: var(--asfalto); }
+
+  @media (min-width: 600px) {
+    main { padding-top: 36px; }
+    .folha { padding: 32px; }
+    h1 { font-size: 39px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .letreiro.trocou .letreiro-tela, .anexo.processando .anexo-icone::after { animation: none; }
+    .botao[aria-busy="true"]::before { animation-duration: 2.4s; }
+  }
+  @media print {
+    body { background: #fff; }
+    .letreiro, .cabecalho-orgao, h1, .etapas, .acoes, footer, main > .ajuda { display: none !important; }
+    main { padding: 0; }
+    .passagem { border-color: #999; }
+    .picote-faixa::before, .picote-faixa::after { background: #fff; }
+    .passagem-topo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- seta em pontos, como num letreiro de LED -->
+    <symbol id="i-seta-led" viewBox="0 0 24 24"><path d="M6 4.5 19.5 12 6 19.5z"/></symbol>
+    <symbol id="i-rg" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5.5 16.2c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 9.5h4.5M14 12.5h4.5M14 15.5h2.5"/></symbol>
+    <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-capelo" viewBox="0 0 24 24"><path d="M12 5 2.5 9.5 12 14l9.5-4.5L12 5Z"/><path d="M6.5 11.5v4.2c1.4 1.3 3.3 2 5.5 2s4.1-.7 5.5-2v-4.2"/><path d="M21.5 9.5v5"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></symbol>
+  </defs>
+</svg>
+
+<header class="letreiro" id="letreiro" aria-live="polite">
+  <div class="letreiro-tela">
+    <span class="letreiro-origem"><span id="letreiroOrigem">Jandaia</span><svg class="seta-led" aria-hidden="true"><use href="#i-seta-led"/></svg></span>
+    <span class="letreiro-destino" id="letreiroDestino">Transporte universitário</span>
+  </div>
+</header>
+
+<main>
+  <div class="cabecalho-orgao">
+    <p class="orgao" id="orgao">Secretaria Municipal de Educação de Jandaia</p>
+  </div>
+  <h1>Inscrição no transporte universitário</h1>
+
+  <div id="app"><p class="carregando">Carregando…</p></div>
+</main>
+
+<footer id="rodape"></footer>
+
+<template id="tpl-form">
+  <ol class="etapas" aria-label="Etapas da inscrição">
+    <li data-etapa="1">Destino</li>
+    <li data-etapa="2">Seus dados</li>
+    <li data-etapa="3">Documentos</li>
+  </ol>
+
+  <div id="erros" role="alert"></div>
+
+  <section class="folha" data-painel="1">
+    <h2>Para onde você vai?</h2>
+    <p class="ajuda">Escolha a cidade da sua faculdade.</p>
+    <div class="destinos" id="destinos"></div>
+    <div class="acoes">
+      <button type="button" class="botao" data-ir="2">Continuar</button>
+    </div>
+  </section>
+
+  <section class="folha" data-painel="2" hidden>
+    <h2>Seus dados</h2>
+    <p class="ajuda">Escreva como está nos seus documentos.</p>
+    <div class="campo" id="c-faculdade">
+      <label for="faculdade" id="l-faculdade">Faculdade</label>
+      <span class="dica" id="d-faculdade">Comece a escrever o nome, a sigla ou o apelido. Não precisa acertar a grafia.</span>
+      <div class="busca-fac">
+        <input type="text" id="faculdade" maxlength="120" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lista-fac"
+          aria-describedby="d-faculdade m-faculdade">
+        <ul class="lista-fac" id="lista-fac" role="listbox" aria-labelledby="l-faculdade" hidden></ul>
+      </div>
+      <p class="fac-livre" id="fac-livre" hidden>Não achamos parecida na lista. Tudo bem: pode continuar com o nome que você escreveu.</p>
+      <span class="msg" id="m-faculdade">Escreva o nome da faculdade.</span>
+    </div>
+    <div class="campo" id="c-nome">
+      <label for="nome">Nome completo</label>
+      <input type="text" id="nome" maxlength="120" autocomplete="name" autocapitalize="words" aria-describedby="m-nome">
+      <span class="msg" id="m-nome">Digite seu nome completo, com sobrenome.</span>
+    </div>
+    <div class="campo" id="c-cpf">
+      <label for="cpf">CPF</label>
+      <input type="text" id="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" aria-describedby="m-cpf">
+      <span class="msg" id="m-cpf">CPF inválido. Confira os números.</span>
+    </div>
+    <div class="campo" id="c-matricula">
+      <label for="matricula">Número de matrícula</label>
+      <span class="dica" id="d-matricula">Está no seu comprovante de matrícula ou no portal da faculdade.</span>
+      <input type="text" id="matricula" maxlength="40" autocomplete="off" aria-describedby="d-matricula m-matricula">
+      <span class="msg" id="m-matricula">Informe o número de matrícula.</span>
+    </div>
+    <div class="acoes">
+      <button type="button" class="botao secundario" data-ir="1">Voltar</button>
+      <button type="button" class="botao" data-ir="3">Continuar</button>
+    </div>
+  </section>
+
+  <section class="folha" data-painel="3" hidden>
+    <h2>Documentos</h2>
+    <p class="ajuda">Envie foto ou PDF. Pode tirar a foto agora pelo celular, com o documento inteiro aparecendo e legível.</p>
+
+    <label class="anexo" data-doc="rg">
+      <input type="file" accept="application/pdf,image/*" aria-describedby="e-rg">
+      <span class="anexo-icone" aria-hidden="true"><svg class="icone"><use href="#i-rg"/></svg></span>
+      <span class="anexo-titulo">RG</span>
+      <span class="anexo-dica">Frente e verso, na mesma foto ou num PDF</span>
+      <span class="anexo-estado" id="e-rg">Toque para anexar</span>
+    </label>
+    <label class="anexo" data-doc="endereco">
+      <input type="file" accept="application/pdf,image/*" aria-describedby="e-endereco">
+      <span class="anexo-icone" aria-hidden="true"><svg class="icone"><use href="#i-casa"/></svg></span>
+      <span class="anexo-titulo">Comprovante de endereço</span>
+      <span class="anexo-dica">Conta de água, luz ou telefone dos últimos 3 meses</span>
+      <span class="anexo-estado" id="e-endereco">Toque para anexar</span>
+    </label>
+    <label class="anexo" data-doc="matricula">
+      <input type="file" accept="application/pdf,image/*" aria-describedby="e-matricula">
+      <span class="anexo-icone" aria-hidden="true"><svg class="icone"><use href="#i-capelo"/></svg></span>
+      <span class="anexo-titulo">Comprovante de matrícula</span>
+      <span class="anexo-dica">Declaração ou comprovante do semestre atual</span>
+      <span class="anexo-estado" id="e-matricula">Toque para anexar</span>
+    </label>
+
+    <div class="acoes">
+      <button type="button" class="botao secundario" data-ir="2">Voltar</button>
+      <button type="button" class="botao" id="enviar">Enviar inscrição</button>
+    </div>
+  </section>
+</template>
+
+<script>
+(function () {
+  'use strict';
+
+  var LIMITE_BYTES = 8 * 1024 * 1024;
+  var LADO_MAXIMO = 1800;
+  var ROTULOS = { rg: 'RG', endereco: 'Comprovante de endereço', matricula: 'Comprovante de matrícula' };
+
+  var estado = { opcoes: null, cidade: null, etapa: 1, arquivos: {}, processando: 0 };
+  var app = document.getElementById('app');
+
+  /* ---------- Servidor ---------- */
+  // Endereço do projeto no Google, usado quando a página está publicada fora dele (GitHub Pages).
+  var API = 'https://script.google.com/macros/s/AKfycbyThThVcDGljBdUg6B0tgnfxwjnjTYJjezXojYjb2NrQRA9-N-jMR1HDwNwXsU-1XXM/exec';
+  function chamar(funcao) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (window.google && google.script && google.script.run) {
+      return new Promise(function (ok, falha) {
+        var r = google.script.run.withSuccessHandler(ok).withFailureHandler(falha);
+        r[funcao].apply(r, args);
+      });
+    }
+    // Fora do Google: pedido sem cookies, então as várias contas Google do aluno não atrapalham.
+    return fetch(API, { method: 'POST', body: JSON.stringify({ funcao: funcao, args: args }), credentials: 'omit' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (resp) { if (resp.erro) throw new Error(resp.erro); return resp.resultado; });
+  }
+
+  /* ---------- Letreiro ---------- */
+  function abreviarCidade(c) {
+    return c.length > 16 ? c.replace(/^São Luís de /i, 'S. Luís de ') : c;
+  }
+  /** comDestino = true mostra a seta de LED depois de "Jandaia" */
+  function letreiro(destino, comDestino) {
+    var l = document.getElementById('letreiro');
+    l.classList.toggle('com-destino', !!comDestino);
+    document.getElementById('letreiroDestino').textContent = destino;
+    l.classList.remove('trocou'); void l.offsetWidth; l.classList.add('trocou');
+  }
+
+  /* ---------- CPF ---------- */
+  function soDigitos(s) { return String(s || '').replace(/\D/g, ''); }
+  function cpfValido(cpf) {
+    var c = soDigitos(cpf);
+    if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+    for (var t = 9; t < 11; t++) {
+      var soma = 0;
+      for (var i = 0; i < t; i++) soma += Number(c[i]) * (t + 1 - i);
+      if (((soma * 10) % 11) % 10 !== Number(c[t])) return false;
+    }
+    return true;
+  }
+  function mascaraCpf(v) {
+    var c = soDigitos(v).slice(0, 11);
+    if (c.length > 9) return c.replace(/^(\d{3})(\d{3})(\d{3})(\d{1,2})$/, '$1.$2.$3-$4');
+    if (c.length > 6) return c.replace(/^(\d{3})(\d{3})(\d{1,3})$/, '$1.$2.$3');
+    if (c.length > 3) return c.replace(/^(\d{3})(\d{1,3})$/, '$1.$2');
+    return c;
+  }
+
+  /* ---------- Início ---------- */
+  chamar('obterOpcoes').then(iniciar).catch(function () {
+    app.innerHTML = '';
+    mostrarAviso(app, ['Não foi possível abrir o formulário agora. Recarregue a página em alguns minutos.']);
+  });
+
+  function iniciar(opcoes) {
+    estado.opcoes = opcoes;
+    if (opcoes.logo) {
+      // a imagem só é criada quando existe um logo na pasta do Drive
+      var logo = new Image();
+      logo.className = 'logo';
+      logo.alt = opcoes.orgao;
+      logo.src = opcoes.logo;
+      var cab = document.querySelector('.cabecalho-orgao');
+      cab.prepend(logo);
+      cab.classList.add('com-logo');
+      // o logo já traz o nome da secretaria: o texto fica só para leitores de tela
+      document.getElementById('orgao').classList.add('sr');
+    }
+    var rodape = document.getElementById('rodape');
+    rodape.innerHTML = 'Dúvidas: <a></a>';
+    var a = rodape.querySelector('a');
+    a.textContent = opcoes.contato;
+    a.href = 'mailto:' + opcoes.contato;
+
+    if (!opcoes.abertas) {
+      letreiro('Inscrições encerradas', false);
+      app.innerHTML = '<div class="folha"><h2>As inscrições estão encerradas</h2><p class="ajuda" style="margin:0">Fique atento aos avisos da Secretaria de Educação sobre o próximo período. Se tiver dúvidas, escreva para o e-mail abaixo.</p></div>';
+      return;
+    }
+
+    app.innerHTML = '';
+    app.appendChild(document.getElementById('tpl-form').content.cloneNode(true));
+
+    var destinos = document.getElementById('destinos');
+    opcoes.cidades.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'destino';
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<span class="destino-nome"></span><span class="destino-rota"></span><span class="destino-marca" aria-hidden="true"></span>';
+      b.querySelector('.destino-nome').textContent = c.nome;
+      b.querySelector('.destino-rota').textContent = 'Saída de Jandaia';
+      b.addEventListener('click', function () { escolherCidade(c, b); });
+      destinos.appendChild(b);
+    });
+
+    app.querySelectorAll('[data-ir]').forEach(function (b) {
+      b.addEventListener('click', function () { irPara(Number(b.getAttribute('data-ir'))); });
+    });
+
+    var cpf = document.getElementById('cpf');
+    cpf.addEventListener('input', function () { cpf.value = mascaraCpf(cpf.value); limparCampo('c-cpf'); });
+    prepararBuscaFaculdade();
+    ['nome', 'matricula'].forEach(function (id) {
+      document.getElementById(id).addEventListener('input', function () { limparCampo('c-' + id); });
+    });
+    // Enter na etapa 2 avança, como num formulário comum
+    app.querySelector('[data-painel="2"]').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+        e.preventDefault();
+        app.querySelector('[data-painel="2"] [data-ir="3"]').click();
+      }
+    });
+
+    app.querySelectorAll('.anexo').forEach(function (rotulo) {
+      var input = rotulo.querySelector('input');
+      input.addEventListener('change', function () {
+        if (input.files && input.files[0]) prepararArquivo(rotulo.getAttribute('data-doc'), input.files[0], rotulo);
+      });
+    });
+
+    document.getElementById('enviar').addEventListener('click', enviar);
+    atualizarEtapas();
+  }
+
+  function escolherCidade(c, botao) {
+    estado.cidade = c.nome;
+    document.querySelectorAll('.destino').forEach(function (b) { b.setAttribute('aria-pressed', String(b === botao)); });
+    letreiro(abreviarCidade(c.nome), true);
+    // a lista da secretaria vira sugestão: o aluno pode escrever qualquer faculdade
+    estado.faculdades = (c.faculdades || []).map(function (f) {
+      return typeof f === 'string' ? { nome: f, apelidos: [] } : f;
+    });
+    limparErros();
+  }
+
+  /* ---------- Campo de faculdade com sugestões ---------- */
+  function prepararBuscaFaculdade() {
+    var campo = document.getElementById('faculdade');
+    var lista = document.getElementById('lista-fac');
+    var livre = document.getElementById('fac-livre');
+    var ativo = -1;
+    var resultados = [];
+
+    function fechar() {
+      lista.hidden = true;
+      campo.setAttribute('aria-expanded', 'false');
+      campo.removeAttribute('aria-activedescendant');
+      ativo = -1;
+    }
+    function marcarAtivo(n) {
+      var itens = lista.children;
+      if (!itens.length) return;
+      ativo = (n + itens.length) % itens.length;
+      Array.prototype.forEach.call(itens, function (li, i) { li.setAttribute('aria-selected', String(i === ativo)); });
+      campo.setAttribute('aria-activedescendant', itens[ativo].id);
+      itens[ativo].scrollIntoView({ block: 'nearest' });
+    }
+    function escolher(nome) {
+      campo.value = nome;
+      fechar();
+      livre.hidden = true;
+      limparCampo('c-faculdade');
+    }
+    function mostrar() {
+      var texto = campo.value;
+      var nomes = resultados = buscarFaculdades(texto, estado.faculdades || []);
+      lista.innerHTML = '';
+      nomes.forEach(function (nome, i) {
+        var li = document.createElement('li');
+        li.id = 'fac-op-' + i;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
+        var partes = nome.split(/\s+-\s+/);
+        var b = document.createElement('b');
+        b.textContent = partes[0];
+        li.appendChild(b);
+        if (partes[1]) {
+          var s = document.createElement('small');
+          s.textContent = partes.slice(1).join(' - ');
+          li.appendChild(s);
+        }
+        // pointerdown + preventDefault: o toque escolhe sem o campo perder o foco antes
+        li.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        li.addEventListener('click', function () { escolher(nome); });
+        lista.appendChild(li);
+      });
+      ativo = -1;
+      campo.removeAttribute('aria-activedescendant');
+      var aberta = nomes.length > 0 && document.activeElement === campo;
+      lista.hidden = !aberta;
+      campo.setAttribute('aria-expanded', String(aberta));
+      livre.hidden = !(texto.trim().length >= 3 && !nomes.length);
+    }
+
+    campo.addEventListener('input', function () { limparCampo('c-faculdade'); mostrar(); });
+    campo.addEventListener('focus', mostrar);
+    campo.addEventListener('blur', function () { setTimeout(fechar, 150); });
+    campo.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (lista.hidden) mostrar();
+        marcarAtivo(ativo + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Enter' && !lista.hidden && ativo >= 0) {
+        e.preventDefault();
+        e.stopPropagation(); // não avança de etapa: só escolhe a faculdade
+        escolher(resultados[ativo]);
+      } else if (e.key === 'Escape' && !lista.hidden) {
+        e.preventDefault();
+        fechar();
+      }
+    });
+  }
+
+  /* ---------- Etapas ---------- */
+  function irPara(n) {
+    if (n > estado.etapa && !validarEtapa(estado.etapa)) return;
+    estado.etapa = n;
+    limparErros();
+    app.querySelectorAll('[data-painel]').forEach(function (p) {
+      p.hidden = Number(p.getAttribute('data-painel')) !== n;
+    });
+    atualizarEtapas();
+    var titulo = app.querySelector('[data-painel="' + n + '"] h2');
+    titulo.setAttribute('tabindex', '-1');
+    titulo.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function atualizarEtapas() {
+    app.querySelectorAll('.etapas li').forEach(function (li) {
+      var n = Number(li.getAttribute('data-etapa'));
+      li.className = n === estado.etapa ? 'atual' : (n < estado.etapa ? 'feita' : '');
+      if (n === estado.etapa) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+  }
+
+  function validarEtapa(n) {
+    if (n === 1) {
+      if (!estado.cidade) { mostrarErros(['Escolha a cidade para continuar.']); return false; }
+      return true;
+    }
+    if (n === 2) {
+      var ok = true;
+      var fac = valorFaculdade();
+      if (fac.length < 2) { ok = false; marcar('c-faculdade'); }
+      var nome = document.getElementById('nome').value.replace(/\s+/g, ' ').trim();
+      if (nome.split(' ').length < 2 || nome.length < 5) { ok = false; marcar('c-nome'); }
+      if (!cpfValido(document.getElementById('cpf').value)) { ok = false; marcar('c-cpf'); }
+      if (!document.getElementById('matricula').value.trim()) { ok = false; marcar('c-matricula'); }
+      if (!ok) {
+        var primeiro = app.querySelector('.campo.invalido input, .campo.invalido select');
+        if (primeiro) primeiro.focus();
+      }
+      return ok;
+    }
+    return true;
+  }
+  /* BUSCA-INICIO */
+  /* Busca de faculdade que perdoa acento, maiúscula, palavra pela metade e erro de digitação. */
+  var PARADAS = { de: 1, da: 1, do: 1, das: 1, dos: 1, e: 1, em: 1, a: 1, o: 1 };
+  function chaveBusca(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function palavrasBusca(s) {
+    return chaveBusca(s).split(' ').filter(function (p) { return p && !PARADAS[p]; });
+  }
+  function distancia(a, b) { // quantas letras trocar, pôr ou tirar para ir de a até b
+    var ant = [], i, j;
+    for (j = 0; j <= b.length; j++) ant[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var atual = [i];
+      for (j = 1; j <= b.length; j++) {
+        atual[j] = Math.min(ant[j] + 1, atual[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      ant = atual;
+    }
+    return ant[b.length];
+  }
+  function notaPalavra(q, p) {
+    if (p === q) return 3;
+    if (p.indexOf(q) === 0) return q.length >= 2 ? 2.5 : 1;
+    if (q.length >= 3 && p.indexOf(q) > 0) return 1.5;
+    if (q.length >= 4) {
+      var limite = q.length >= 7 ? 2 : 1;
+      if (distancia(q, p) <= limite || distancia(q, p.slice(0, q.length)) <= limite) return 1.2;
+    }
+    return 0;
+  }
+  function notaTexto(consulta, compacto, texto) {
+    var ps = palavrasBusca(texto);
+    if (!ps.length) return 0;
+    var iniciais = ps.map(function (p) { return p.charAt(0); }).join('');
+    var soma = 0, faltou = 0;
+    consulta.forEach(function (q) {
+      var m = 0;
+      ps.forEach(function (p) { m = Math.max(m, notaPalavra(q, p)); });
+      if (!m) faltou++;
+      soma += m;
+    });
+    var nota = faltou === 0 ? soma / consulta.length
+      : (consulta.length >= 3 && faltou === 1 ? 0.6 * soma / consulta.length : 0);
+    if (compacto.length >= 2 && iniciais === compacto) nota = Math.max(nota, 2.8); // "ufg" = Universidade Federal de Goiás
+    return nota;
+  }
+  /** lista = [{nome, apelidos}]. Devolve os nomes mais parecidos (até 8); texto vazio devolve todos. */
+  function buscarFaculdades(texto, lista) {
+    var consulta = palavrasBusca(texto);
+    if (!consulta.length) return lista.map(function (f) { return f.nome; });
+    var compacto = consulta.join('');
+    return lista.map(function (f) {
+      var textos = [f.nome].concat(String(f.nome).split(/\s+-\s+/), f.apelidos || []);
+      var nota = 0;
+      textos.forEach(function (t) { nota = Math.max(nota, notaTexto(consulta, compacto, t)); });
+      // desempate: a sigla (antes do " - ") começa com o que foi digitado
+      if (nota >= 1 && chaveBusca(String(f.nome).split(/\s+-\s+/)[0]).replace(/ /g, '').indexOf(compacto) === 0) nota += 0.4;
+      return { nome: f.nome, nota: nota };
+    }).filter(function (r) { return r.nota >= 1; })
+      .sort(function (a, b) { return b.nota - a.nota || a.nome.localeCompare(b.nome, 'pt-BR'); })
+      .slice(0, 8)
+      .map(function (r) { return r.nome; });
+  }
+  /* BUSCA-FIM */
+
+  function valorFaculdade() {
+    return document.getElementById('faculdade').value.replace(/\s+/g, ' ').trim();
+  }
+  function marcar(id) {
+    var c = document.getElementById(id);
+    c.classList.add('invalido');
+    var campo = c.querySelector('input, select');
+    if (campo) campo.setAttribute('aria-invalid', 'true');
+  }
+  function limparCampo(id) {
+    var c = document.getElementById(id);
+    c.classList.remove('invalido');
+    var campo = c.querySelector('input, select');
+    if (campo) campo.removeAttribute('aria-invalid');
+  }
+
+  /* ---------- Arquivos ---------- */
+  function prepararArquivo(doc, arquivo, rotulo) {
+    var estadoEl = rotulo.querySelector('.anexo-estado');
+    var icone = rotulo.querySelector('.anexo-icone');
+    if (!icone.dataset.original) icone.dataset.original = icone.innerHTML;
+    icone.innerHTML = icone.dataset.original;
+    rotulo.classList.remove('pronto', 'invalido');
+    rotulo.classList.add('processando');
+    estadoEl.textContent = 'Preparando arquivo…';
+    delete estado.arquivos[doc];
+    estado.processando++;
+
+    var ehPdf = arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name);
+    var tarefa = ehPdf ? lerPdf(arquivo) : comprimirImagem(arquivo);
+
+    tarefa.then(function (r) {
+      estado.arquivos[doc] = r;
+      rotulo.classList.remove('processando');
+      rotulo.classList.add('pronto');
+      estadoEl.textContent = 'Anexado: ' + r.nome + ' (' + tamanho(r.tamanhoBytes) + '). Toque para trocar.';
+      icone.innerHTML = '';
+      if (r.tipo === 'application/pdf') {
+        icone.innerHTML = '<svg class="icone" style="margin-bottom:12px"><use href="#i-pdf"/></svg><span class="tipo">PDF</span>';
+      } else {
+        var img = new Image(); img.alt = ''; img.src = 'data:image/jpeg;base64,' + r.base64; icone.appendChild(img);
+      }
+    }).catch(function (msg) {
+      rotulo.classList.remove('processando');
+      rotulo.classList.add('invalido');
+      estadoEl.textContent = typeof msg === 'string' ? msg : 'Não conseguimos ler este arquivo. Envie uma foto em JPG ou um PDF.';
+    }).then(function () { estado.processando--; });
+  }
+
+  function lerPdf(arquivo) {
+    if (arquivo.size > LIMITE_BYTES) return Promise.reject('Este PDF passa de 8 MB. Envie uma versão menor ou uma foto.');
+    return paraBase64(arquivo).then(function (b64) {
+      return { nome: arquivo.name, tipo: 'application/pdf', tamanhoBytes: arquivo.size, base64: b64 };
+    });
+  }
+
+  function comprimirImagem(arquivo) {
+    return new Promise(function (ok, falha) {
+      var url = URL.createObjectURL(arquivo);
+      var img = new Image();
+      img.onload = function () {
+        var escala = Math.min(1, LADO_MAXIMO / Math.max(img.naturalWidth, img.naturalHeight));
+        var w = Math.round(img.naturalWidth * escala), h = Math.round(img.naturalHeight * escala);
+        var canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (blob) {
+          if (!blob) return falha();
+          if (blob.size > LIMITE_BYTES) return falha('A imagem ficou grande demais. Tente outra foto.');
+          paraBase64(blob).then(function (b64) {
+            var nome = arquivo.name.replace(/\.[^.]+$/, '') + '.jpg';
+            ok({ nome: nome, tipo: 'image/jpeg', tamanhoBytes: blob.size, base64: b64 });
+          }, falha);
+        }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); falha('Não conseguimos abrir esta imagem. Tire a foto de novo ou envie em PDF.'); };
+      img.src = url;
+    });
+  }
+
+  function paraBase64(blob) {
+    return new Promise(function (ok, falha) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result).split(',')[1]); };
+      r.onerror = falha;
+      r.readAsDataURL(blob);
+    });
+  }
+  function tamanho(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+
+  /* ---------- Envio ---------- */
+  function enviar() {
+    limparErros();
+    if (estado.processando > 0) { mostrarErros(['Aguarde: ainda estamos preparando os arquivos.']); return; }
+    var faltando = Object.keys(ROTULOS).filter(function (k) { return !estado.arquivos[k]; });
+    if (faltando.length) {
+      mostrarErros(faltando.map(function (k) {
+        var r = ROTULOS[k]; // siglas como "RG" ficam em maiúsculas
+        return 'Anexe o ' + (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(r) ? r.charAt(0).toLowerCase() + r.slice(1) : r) + '.';
+      }));
+      faltando.forEach(function (k) { app.querySelector('.anexo[data-doc="' + k + '"]').classList.add('invalido'); });
+      return;
+    }
+    var botao = document.getElementById('enviar');
+    botao.disabled = true;
+    botao.setAttribute('aria-busy', 'true');
+    botao.textContent = 'Enviando documentos…';
+
+    var dados = {
+      cidade: estado.cidade,
+      faculdade: valorFaculdade(),
+      nome: document.getElementById('nome').value,
+      cpf: document.getElementById('cpf').value,
+      matricula: document.getElementById('matricula').value,
+      arquivos: estado.arquivos
+    };
+    chamar('enviarInscricao', dados).then(function (r) {
+      if (r && r.ok) return mostrarPassagem(r, dados);
+      mostrarErros((r && r.erros) || ['Não foi possível concluir a inscrição.']);
+    }).catch(function () {
+      mostrarErros(['A conexão falhou durante o envio. Confira sua internet e toque em "Enviar inscrição" de novo.']);
+    }).then(function () {
+      if (document.body.contains(botao)) { botao.disabled = false; botao.removeAttribute('aria-busy'); botao.textContent = 'Enviar inscrição'; }
+    });
+  }
+
+  function mostrarPassagem(r, dados) {
+    letreiro(abreviarCidade(r.cidade), true);
+    app.innerHTML =
+      '<article class="passagem" aria-labelledby="ok">' +
+        '<div class="passagem-topo"><small>Jandaia<svg class="seta-led" aria-hidden="true"><use href="#i-seta-led"/></svg></small><strong id="p-cidade"></strong></div>' +
+        '<div class="passagem-corpo">' +
+          '<div class="passagem-cab"><p class="passagem-ok" id="ok">Inscrição recebida</p></div>' +
+          '<dl><dt>Nome</dt><dd id="p-nome"></dd><dt>CPF</dt><dd id="p-cpf" class="inteiro"></dd>' +
+          '<dt>Faculdade</dt><dd id="p-fac"></dd><dt>Data</dt><dd id="p-data" class="inteiro"></dd></dl>' +
+        '</div>' +
+        '<div class="picote-faixa" aria-hidden="true"><hr class="picote"></div>' +
+        '<div class="passagem-protocolo"><span>Protocolo</span><strong id="p-prot"></strong></div>' +
+      '</article>' +
+      '<p class="ajuda" style="color:var(--suave);font-size:15px;margin:16px 0 0">Guarde o número do protocolo. A secretaria vai conferir seus documentos.</p>' +
+      '<div class="acoes"><button type="button" class="botao" id="imprimir">Salvar comprovante</button></div>';
+    document.getElementById('p-cidade').textContent = r.cidade;
+    document.getElementById('p-nome').textContent = r.nome;
+    document.getElementById('p-cpf').textContent = mascaraCpf(dados.cpf);
+    document.getElementById('p-fac').textContent = r.faculdade;
+    document.getElementById('p-data').textContent = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    document.getElementById('p-prot').textContent = r.protocolo;
+    if (estado.opcoes.logo) {
+      var lp = new Image(); lp.className = 'passagem-logo'; lp.alt = estado.opcoes.orgao; lp.src = estado.opcoes.logo;
+      app.querySelector('.passagem-cab').appendChild(lp);
+    }
+    document.getElementById('imprimir').addEventListener('click', function () { window.print(); });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('ok').setAttribute('tabindex', '-1');
+    document.getElementById('ok').focus({ preventScroll: true });
+  }
+
+  /* ---------- Avisos ---------- */
+  function mostrarErros(lista) { mostrarAviso(document.getElementById('erros'), lista); }
+  function mostrarAviso(alvo, lista) {
+    alvo.innerHTML = '';
+    var div = document.createElement('div');
+    div.className = 'aviso';
+    div.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg>';
+    var texto = document.createElement('div');
+    div.appendChild(texto);
+    if (lista.length === 1) {
+      var p = document.createElement('p'); p.textContent = lista[0]; texto.appendChild(p);
+    } else {
+      var t = document.createElement('p'); t.textContent = 'Confira antes de continuar:'; texto.appendChild(t);
+      var ul = document.createElement('ul');
+      lista.forEach(function (m) { var li = document.createElement('li'); li.textContent = m; ul.appendChild(li); });
+      texto.appendChild(ul);
+    }
+    alvo.appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function limparErros() { var e = document.getElementById('erros'); if (e) e.innerHTML = ''; }
+})();
+</script>
+</body>
+</html>
